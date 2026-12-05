@@ -1,10 +1,10 @@
-# Member 4: data collection
+# RQ4: data collection
 
 Scope: differences in health outcomes across countries with different economic resources, 2000–2023. This commit contains data and checks only. It does not choose GDP groups, fit models, change the shared report, or change teammates' code.
 
 ## Saved table
 
-`data/raw/member4/country_year.csv` has one row per economy and year, with keys `iso3` and `year`. It contains 5,208 rows for 217 economies over 24 years. Regional and income-group aggregates are excluded using the World Bank country metadata. Missing values remain empty; no country-years are removed for missing indicators, and no values are imputed.
+`data/raw/RQ4/country_year.csv` has one row per economy and year, with keys `iso3` and `year`. It contains 5,208 rows for 217 economies over 24 years. Regional and income-group aggregates are excluded using the World Bank country metadata. Missing values remain empty; no country-years are removed for missing indicators, and no values are imputed.
 
 | Column | World Bank indicator | Unit |
 |---|---|---|
@@ -24,15 +24,15 @@ Infant mortality is not the same indicator as the team's `SH.DYN.MORT` under-fiv
 Use the repository's existing pinned `requirements.txt`. From the repository root:
 
 ```bash
-python scripts/pull_member4_data.py
+python scripts/pull_RQ4_data.py
 ```
 
 The script checks and reuses saved replies. It refuses to overwrite changed snapshots or different existing derived tables. DuckDB handles the join, pivot, coverage counts, and annual-change checks. It runs offline when all committed inputs are present. The shared report should read the saved CSV and must not call this collection script while rendering.
 
 ## Checks
 
-- `member4/data_checks/coverage.csv`: available observations for every indicator in every year.
-- `member4/data_checks/life_expectancy_review.csv`: 32 annual lifespan changes larger than five years in absolute value. These are review flags, not confirmed errors; original values are retained. Some Central African Republic values show particularly large jumps and need source review before interpretation.
+- `RQ4/data_checks/coverage.csv`: available observations for every indicator in every year.
+- `RQ4/data_checks/life_expectancy_review.csv`: 32 annual lifespan changes larger than five years in absolute value. These are review flags, not confirmed errors; original values are retained. Some Central African Republic values show particularly large jumps and need source review before interpretation.
 - API pagination, returned indicator codes, years, source-file checksums, duplicate keys, and basic value ranges are checked by the script.
 
 No complete-case sample or GDP groups have been selected. Health spending is in current US dollars and GDP is in current PPP dollars: neither is an inflation-adjusted trend measure, and the two dollar units should not be treated as interchangeable.

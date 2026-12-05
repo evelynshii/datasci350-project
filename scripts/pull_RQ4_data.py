@@ -1,4 +1,4 @@
-"""Collect Member 4 data once. Report rendering reads the saved CSV, not this script."""
+"""Collect RQ4 data once. Report rendering reads the saved CSV, not this script."""
 from datetime import datetime, timezone
 from pathlib import Path
 import hashlib
@@ -9,8 +9,8 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / 'data' / 'raw'
-OWN = RAW / 'member4'
-CHECKS = ROOT / 'member4' / 'data_checks'
+OWN = RAW / 'RQ4'
+CHECKS = ROOT / 'RQ4' / 'data_checks'
 INDICATORS = {
     'gdp_pc_ppp': ('NY.GDP.PCAP.PP.CD', RAW / 'NY_GDP_PCAP_PP_CD.json'),
     'life_exp': ('SP.DYN.LE00.IN', RAW / 'SP_DYN_LE00_IN.json'),
