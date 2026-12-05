@@ -1,0 +1,38 @@
+{
+  "data/raw/member4/countries.json": {
+    "url": "https://api.worldbank.org/v2/country?format=json&per_page=20000",
+    "retrieved_utc": "2026-12-03T01:26:38.253401+00:00",
+    "sha256": "a8c6a1ce8d08d1e7586f6a997267f7cb39403700d96d580d9535dc043cb43031",
+    "records": 296
+  },
+  "data/raw/member4/SP_DYN_IMRT_IN.json": {
+    "url": "https://api.worldbank.org/v2/country/all/indicator/SP.DYN.IMRT.IN?format=json&per_page=20000&date=2000%3A2023",
+    "retrieved_utc": "2026-12-05T09:11:07.744517+00:00",
+    "sha256": "52a5612d71c3da4bcb2623ad65ec868fcb0d36413008564cf8132faeb76599f6",
+    "records": 6384
+  },
+  "data/raw/NY_GDP_PCAP_PP_CD.json": {
+    "origin": "existing team snapshot at commit adcdf17edbcc57fd20b79d83537333699cda6623",
+    "api_endpoint": "https://api.worldbank.org/v2/country/all/indicator/NY.GDP.PCAP.PP.CD",
+    "retrieved_utc": null,
+    "api_lastupdated": "2026-11-11",
+    "sha256": "c3c4d600b3d8c4d5d6ae64d72bb83a68be09eb2aad312ad533e0450929df114c",
+    "records": 6384
+  },
+  "data/raw/SP_DYN_LE00_IN.json": {
+    "origin": "existing team snapshot at commit adcdf17edbcc57fd20b79d83537333699cda6623",
+    "api_endpoint": "https://api.worldbank.org/v2/country/all/indicator/SP.DYN.LE00.IN",
+    "retrieved_utc": null,
+    "api_lastupdated": "2026-11-11",
+    "sha256": "48fcf81f16f33ccfe6f581410fde87dad71eea78f6df05364cca5469c513e992",
+    "records": 6384
+  },
+  "data/raw/SH_XPD_CHEX_PC_CD.json": {
+    "origin": "existing team snapshot at commit adcdf17edbcc57fd20b79d83537333699cda6623",
+    "api_endpoint": "https://api.worldbank.org/v2/country/all/indicator/SH.XPD.CHEX.PC.CD",
+    "retrieved_utc": null,
+    "api_lastupdated": "2026-11-11",
+    "sha256": "dae444b1bbb3ce751da36daa247e34b36e28e7931e43b25e8ee6fb6da9e0c1cc",
+    "records": 6384
+  }
+}
