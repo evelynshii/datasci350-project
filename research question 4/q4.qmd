@@ -1,0 +1,238 @@
+---
+title: "Have international health gaps narrowed?"
+subtitle: "DATASCI 350, Research Question 4"
+jupyter: python3
+format:
+  html:
+    toc: true
+    embed-resources: true
+    code-fold: false
+execute:
+  echo: true
+  warning: false
+  cache: false
+---
+
+# Research question
+
+Has the life expectancy gap between economies with lower and higher GDP per capita narrowed from 2000 to 2023? We also examine infant mortality as a second health outcome. This matters because improvements in average health can coexist with persistent differences between economies.
+
+The other sections examine healthcare spending, financing, and service coverage. This section adds a temporal lens to evaluate longitudinal trajectories: have economies with fewer economic resources caught up in health outcomes? We examine whether gaps changed, without trying to identify their causes.
+
+# Data
+
+We read the saved World Bank data in `data/raw/country_year.csv`, with 5,208 observations for 217 economies over 24 years. Regional aggregates are excluded. GDP per capita uses purchasing power parity (PPP), in current international dollars. Life expectancy is measured in years, and infant mortality in deaths per 1,000 live births. No API calls occur while this report renders.
+
+```{python}
+from pathlib import Path
+import hashlib
+import duckdb
+import pandas as pd
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+from IPython.display import Image, display
+
+HERE = Path.cwd()
+if not (HERE / 'data/raw/country_year.csv').exists():
+    HERE = HERE / 'research question 4'
+OUT = HERE / 'results'
+OUT.mkdir(exist_ok=True)
+source = HERE / 'data/raw/country_year.csv'
+original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+panel = pd.read_csv(source)
+assert not panel.duplicated(['iso3', 'year']).any()
+assert set(panel.year) == set(range(2000, 2024))
+con = duckdb.connect()
+con.register('panel', panel)
+print(f'{len(panel):,} rows; {panel.iso3.nunique()} economies; 2000–2023.')
+```
+
+# Method
+
+## Which economies are compared?
+
+We rank economies by GDP per capita in 2000 and divide them into three groups using DuckDB's `NTILE(3)`. We keep those groups fixed through 2023. 
+The life expectancy comparison need positive baseline GDP and all 24 life expectancy observations. It includes 194 economies, 65 in the lower group, 65 in the middle, and 64 in the higher group. The remaining 23 lack baseline GDP and thus excluded. We do not impute missing values.
+
+```{python}
+# Q1: Which economies can we compare, and which fixed GDP group are they in?
+con.execute('''CREATE VIEW baseline AS
+    SELECT iso3, NTILE(3) OVER (ORDER BY gdp_pc_ppp, iso3) AS gdp_group
+    FROM panel WHERE year = 2000 AND gdp_pc_ppp > 0''')
+sample = con.sql('''SELECT p.iso3, MAX(p.country) AS country,
+    MAX(CASE WHEN year = 2000 THEN gdp_pc_ppp END) AS gdp_2000,
+    b.gdp_group, COUNT(life_exp) AS life_years,
+    COUNT(infant_mortality) AS infant_years,
+    b.gdp_group IS NOT NULL AND COUNT(life_exp) = 24 AS included
+    FROM panel p LEFT JOIN baseline b ON p.iso3 = b.iso3
+    GROUP BY p.iso3, b.gdp_group ORDER BY p.iso3''').df()
+sample['status'] = sample.apply(lambda r: 'included' if r.included else
+    ('missing baseline GDP' if pd.isna(r.gdp_group) else 'incomplete life expectancy'), axis=1)
+sample.to_csv(OUT / 'sample_audit.csv', index=False)
+con.register('sample', sample)
+con.execute('''CREATE VIEW selected AS
+    SELECT p.*, s.gdp_group, s.infant_years
+    FROM panel p JOIN sample s ON p.iso3 = s.iso3 WHERE s.included''')
+
+
+print(sample.groupby('status').size().to_string())
+print('\nIncluded economies by GDP group (1 = lower, 2 = middle, 3 = higher):')
+print(sample[sample.included].groupby('gdp_group').size().to_string())
+```
+
+## How are the gaps measured?
+
+Each economy receives equal weight in its group's annual mean. The life expectancy gap is the higher-group mean minus the lower-group mean. For infant mortality, we reverse the subtraction because lower mortality is better. That comparison includes 187 economies with complete infant mortality data, keeping the same baseline GDP groups.
+
+```{python}
+# Q2: How did average life expectancy change within each baseline GDP group?
+# Q3: Did the higher-minus-lower life expectancy gap narrow?
+trends = con.sql('''SELECT year, gdp_group, COUNT(life_exp) AS life_n,
+    AVG(life_exp) AS mean_life,
+    COUNT(CASE WHEN infant_years = 24 THEN infant_mortality END) AS infant_n,
+    AVG(CASE WHEN infant_years = 24 THEN infant_mortality END) AS mean_infant
+    FROM selected GROUP BY year, gdp_group ORDER BY year, gdp_group''').df()
+trends.to_csv(OUT / 'group_trends.csv', index=False)
+con.register('trends', trends)
+gaps = con.sql('''SELECT year,
+    MAX(mean_life) FILTER (WHERE gdp_group = 3) -
+    MAX(mean_life) FILTER (WHERE gdp_group = 1) AS life_gap_years,
+    MAX(mean_infant) FILTER (WHERE gdp_group = 1) -
+    MAX(mean_infant) FILTER (WHERE gdp_group = 3) AS infant_gap_per_1000
+    FROM trends GROUP BY year ORDER BY year''').df()
+gaps.to_csv(OUT / 'annual_gaps.csv', index=False)
+assert len(trends) == 72 and len(gaps) == 24
+assert trends.groupby('gdp_group').life_n.nunique().eq(1).all()
+assert trends.groupby('gdp_group').infant_n.nunique().eq(1).all()
+assert trends[['mean_life', 'mean_infant']].notna().all().all()
+
+
+print(trends[trends.year.isin([2000, 2019, 2023])][
+    ['year', 'gdp_group', 'life_n', 'mean_life']].round(2).to_string(index=False))
+print('\nHigher-minus-lower gap:')
+print(gaps[gaps.year.isin([2000, 2019, 2023])][
+    ['year', 'life_gap_years']].round(2).to_string(index=False))
+```
+
+# Results
+
+## Did the life expectancy gap narrow?
+
+```{python}
+#| label: fig-rq4-life
+#| fig-cap: "Life expectancy means and the higher-minus-lower gap, 2000–2023. GDP groups are fixed using 2000 values; each economy receives equal weight. Source: saved World Bank data."
+def plot_result(column, gap, title, unit, gap_label, filename):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.3), layout='constrained')
+    for group, label, color in zip([1, 2, 3], ['Lower', 'Middle', 'Higher'],
+                                   ['#b65b21', '#238477', '#4357a5']):
+        subset = trends[trends.gdp_group.eq(group)]
+        axes[0].plot(subset.year, subset[column], label=label, color=color, linewidth=2)
+    axes[0].set(title=title, ylabel=unit)
+    axes[0].legend(title='GDP per capita in 2000', frameon=False)
+    axes[1].plot(gaps.year, gaps[gap], color='#333333', linewidth=2)
+    axes[1].set(title='Did the gap narrow?', ylabel=gap_label)
+    for ax in axes:
+        ax.set_xlabel('Year')
+        ax.grid(axis='y', alpha=.2)
+        ax.spines[['top', 'right']].set_visible(False)
+    fig.savefig(OUT / filename, dpi=180, bbox_inches='tight')
+    plt.close(fig)
+    display(Image(filename=str(OUT / filename)))
+
+plot_result('mean_life', 'life_gap_years', 'Life expectancy by baseline GDP group',
+            'Life expectancy (years)', 'Higher minus lower (years)', 'life_expectancy.png')
+```
+
+@fig-rq4-life shows improving life expectancy in all three groups between the endpoints. The higher-minus-lower gap fell from 17.39 years in 2000 to 12.92 in 2023, a reduction of 4.47 years. The gap narrowed overall, although it did not decline every year. A substantial difference remained in 2023.
+
+## Does the result depend on unusual lifespan changes?
+
+We flag annual changes exceeding five years in absolute value. The main analysis keeps reported values. We then repeat the comparison without the Central African Republic (CAF), whose series has several large jumps, and without any economy with a flagged change. GDP groups remain fixed. We also show 2019 as a comparison before the COVID-19 period.
+
+```{python}
+# Q4: Does the result depend on economies with large annual lifespan changes?
+flags = con.sql('''SELECT iso3, year FROM (
+    SELECT iso3, year, life_exp,
+    LAG(life_exp) OVER (PARTITION BY iso3 ORDER BY year) AS previous_life
+    FROM panel) WHERE ABS(life_exp - previous_life) > 5''').df()
+con.register('flags', flags)
+sensitivity = []
+for name, condition in [
+    ('Main: retain reported values', 'TRUE'),
+    ('Exclude CAF', "iso3 <> 'CAF'"),
+    ('Exclude all flagged economies', 'iso3 NOT IN (SELECT iso3 FROM flags)'),
+]:
+    yearly = con.sql(f'''SELECT year,
+        COUNT(*) FILTER (WHERE gdp_group = 1) AS lower_n,
+        COUNT(*) FILTER (WHERE gdp_group = 3) AS higher_n,
+        AVG(life_exp) FILTER (WHERE gdp_group = 3) -
+        AVG(life_exp) FILTER (WHERE gdp_group = 1) AS gap
+        FROM selected WHERE {condition} GROUP BY year ORDER BY year''').df().set_index('year')
+    a, b, c = yearly.loc[2000], yearly.loc[2019], yearly.loc[2023]
+    sensitivity.append({'comparison': name, 'lower_n': int(a.lower_n),
+        'higher_n': int(a.higher_n), 'gap_2000': a.gap, 'gap_2019': b.gap,
+        'gap_2023': c.gap, 'change_2000_2023': c.gap - a.gap})
+sensitivity = pd.DataFrame(sensitivity)
+sensitivity.to_csv(OUT / 'sensitivity.csv', index=False)
+
+
+print(f'{len(flags)} flagged changes across {flags.iso3.nunique()} economies in the full dataset.')
+print(sensitivity.round(2).to_string(index=False))
+```
+
+The life expectancy gap narrows by 4.44 years without CAF and 4.62 years without all flagged economies. Both checks preserve the direction of the main result. However, flags do not establish errors: genuine crises and recoveries can also produce large changes. These checks assess influence, not source accuracy.
+
+## Did the infant mortality gap narrow too?
+
+```{python}
+#| label: fig-rq4-infant
+#| fig-cap: "Infant mortality means and the lower-minus-higher gap, 2000–2023. This comparison uses 187 economies with complete infant mortality data and fixed baseline GDP groups. Source: saved World Bank data."
+print('Infant mortality sample by group:')
+print(trends[trends.year.eq(2000)][['gdp_group', 'infant_n']].to_string(index=False))
+print('\nLower-minus-higher gap:')
+print(gaps[gaps.year.isin([2000, 2019, 2023])][
+    ['year', 'infant_gap_per_1000']].round(2).to_string(index=False))
+plot_result('mean_infant', 'infant_gap_per_1000', 'Infant mortality by baseline GDP group',
+            'Deaths per 1,000 live births', 'Lower minus higher (deaths per 1,000)',
+            'infant_mortality.png')
+```
+
+In @fig-rq4-infant, the lower-minus-higher infant mortality gap falls from 60.14 to 27.28 deaths per 1,000 live births. Both health measures therefore show narrower between-group differences over this period, although the two comparisons use different samples.
+
+# Limitations
+
+These are equally weighted comparisons between economies. They do not measure inequality within countries or the experience of an average person worldwide. Excluding economies without baseline GDP limits generalizability, and fixed groups do not reflect later changes in economic rank.
+
+Unusual source values, especially those for CAF, may be concerning. Sensitivity checks cannot verify their accuracy. Moreover, this analysis also cannot establish that GDP, financing, coverage, or healthcare spending caused the narrowing. Healthcare spending remains in the saved table but is not used in these calculations.
+
+# Conclusion
+
+Health gaps between poorer and wealthier economies narrowed from 2000 to 2023, but substantial differences remained. The life expectancy gap fell from 17.39 to 12.92 years, and the infant mortality gap also decreased. Alongside our findings on spending, financing, and service coverage, these results show that improvements in health have not eliminated differences across economies. This suggests that we should assess healthcare progress through both improvements in outcomes and whether disadvantaged economies are catching up.
+
+# Calculation checks
+
+The checks below verify constant samples, reproduce the gap calculations separately with pandas, and confirm that the input CSV remains unchanged.
+
+```{python}
+assert len(trends) == 72 and len(gaps) == 24
+assert trends.groupby('gdp_group').life_n.nunique().eq(1).all()
+assert trends.groupby('gdp_group').infant_n.nunique().eq(1).all()
+assert trends[['mean_life', 'mean_infant']].notna().all().all()
+selected = panel.merge(sample.loc[sample.included, ['iso3', 'gdp_group', 'infant_years']],
+                       on='iso3', validate='many_to_one')
+life = selected.groupby(['year', 'gdp_group']).life_exp.mean().unstack()
+infant = selected[selected.infant_years.eq(24)].groupby(
+    ['year', 'gdp_group']).infant_mortality.mean().unstack()
+check = gaps.set_index('year')
+assert ((life[3] - life[1]) - check.life_gap_years).abs().max() < 1e-10
+assert ((infant[1] - infant[3]) - check.infant_gap_per_1000).abs().max() < 1e-10
+assert hashlib.sha256(source.read_bytes()).hexdigest() == original_hash
+con.close()
+print('PASS: fixed samples, complete group means, independent gap calculations, unchanged input.')
+print(f'Python packages: pandas {pd.__version__}; DuckDB {duckdb.__version__}; matplotlib {matplotlib.__version__}.')
+```
+
+# Sources
+
+World Bank indicators: [life expectancy](https://data.worldbank.org/indicator/SP.DYN.LE00.IN), [GDP per capita, PPP](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.CD), and [infant mortality](https://data.worldbank.org/indicator/SP.DYN.IMRT.IN). The collection details and country inclusion table accompany this section in the repository.

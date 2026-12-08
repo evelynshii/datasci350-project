@@ -13,6 +13,7 @@ requests==2.32.5
 # pandas DataFrame when you call .df() on the result.
 pandas==3.0.5
 duckdb==1.5.5
+scipy==1.17.0
 
 # Plotting
 matplotlib==3.10.8
