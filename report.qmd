@@ -1,151 +1,695 @@
 ---
-title: "Your project title goes here"
+title: "Beyond Healthcare Spending: Understanding Global Differences in Health Outcomes"
 subtitle: "DATASCI 350: Data Science Computing"
 author:
-  - "First group member"
-  - "Second group member"
-  - "Third group member"
+  - "Coco Zhang"
+  - "Jason Zhang"
+  - "Evelyn Shi"
+  - "Selena Xie"
 date: today
 lang: en-GB
 format:
   html:
     toc: true
     toc-depth: 2
-    embed-resources: true
     code-fold: false
+    embed-resources: true
+jupyter: python3
 execute:
   echo: true
   warning: false
+  cache: false
 ---
-
-<!--
-How to use this file.
-
-Replace every section below with your own work. Keep the section
-headings, because they match the grading rubric.
-
-"echo: true" in the header above shows your code in the rendered
-report. The rubric asks for visible code, so leave that setting alone.
-
-Aim for 1,500 to 2,500 words, not counting code.
--->
 
 # Research question
 
-State your research question in the first paragraph. Say what you want to
-find out, for which countries, and over which years.
+Why do countries with similar healthcare spending sometimes have very different health outcomes? In this report, we examine how healthcare expenditure, out-of-pocket payments, service coverage, and economic conditions are associated with differences in health outcomes across economies, and whether those differences have narrowed over time. Although financial resources can help support healthcare systems, the amount spent does not necessarily tell us how care is financed, what services people receive, or how long they live.
 
-Then give the reader two or three sentences on why the question is worth
-asking, and one sentence on what you found. A reader who stops here
-should still know what the report says.
+Using World Bank data from 2000 to 2023, we approach this question in four steps. We begin by examining the relationship between healthcare spending and life expectancy across economies. We then focus on countries with similar spending levels in 2019 to explore two possible sources of variation: out-of-pocket payments and coverage of essential health services. Finally, we return to the longer time period to examine whether economies with lower GDP per capita in 2000 have caught up with wealthier economies in life expectancy and infant mortality.
+
+Our findings show a positive association between spending and life expectancy, a clearer descriptive pattern for service coverage than for out-of-pocket shares in the matched comparisons, and a narrowing of health gaps over time.
 
 # Data
 
-Describe your data. Answer these questions.
-
-- Which API did you use, and which indicator or endpoint?
-- Which countries, years, or units does your sample cover?
-- How many rows do you have, and how many values are missing?
-
-Say how the data reached this report. The script in `scripts/pull_data.py`
-called the API once and saved the response to `data/raw/`. This report
-reads that saved copy. It never calls the API itself.
+We use the World Bank World Development Indicators API and country metadata. The saved main panel contains 6,384 rows for 2000–2023, including aggregate entries; 695 spending values and 24 life expectancy values are missing. The analysis excludes aggregates and uses indicator-specific samples, described below. The collection scripts save API responses and prepared tables in the repository; this report reads those snapshots without calling the API.
 
 # Methods
 
-Explain what you did with the data, in plain language, before the code
-shows how you did it.
-
-The rubric does not reward complicated statistics. A careful set of
-descriptive statistics, correctly interpreted, scores better than an
-advanced method used incorrectly. Choose the method that fits your
-question.
+We use DuckDB for joins, filtering, pairing and aggregation, and Python for visualisation and descriptive statistics. We first compare economy-level averages, then compare pairs with similar expenditure in 2019, and finally track equally weighted health outcomes across fixed baseline GDP groups. These descriptive comparisons do not identify causal effects.
 
 # Results
 
-::: {.callout-warning}
-## Demo chunk: delete this section and replace it with your own work
+## Healthcare Spending and Life Expectancy
+We first examine whether economies that spend more on healthcare tend to have longer life expectancy. This provides a starting point for understanding how much of the variation in health outcomes can be described by spending alone.
 
-Everything between here and the end of this section is example code. It
-exists so that you can build the container and see something render on
-day one. Remove it once your own analysis works.
-:::
+### Data and Analytical Approach
 
-The chunk below reads the saved snapshot in `data/raw/`, not the live
-API, and draws one line chart.
+We use World Bank data on current health expenditure per capita (SH.XPD.CHEX.PC.CD) and life expectancy at birth (SP.DYN.LE00.IN) from 2000 to 2023. Country metadata is used to identify individual economies and exclude regional and income-group aggregates.
 
 ```{python}
-# | label: fig-demo
-# | fig-cap: "Life expectancy at birth, 2000 to 2023. Source: World Bank."
-
+import pandas as pd
 import duckdb
 import matplotlib.pyplot as plt
+import json
+from matplotlib.ticker import StrMethodFormatter
 
-# Read the saved snapshot. DuckDB runs SQL straight over the CSV file,
-# and .df() hands the result back as a pandas DataFrame. The file is
-# committed to the repository, so this line works on any machine, with
-# or without an internet connection. If you changed OUTPUT_NAME in
-# scripts/pull_data.py, change the file name here as well.
-data = duckdb.sql(
-    "SELECT country, year, value "
-    "FROM 'data/raw/life_expectancy.csv' "
-    "ORDER BY country, year"
-).df()
+df = pd.read_csv("data/raw/health_wdi_2000_2023.csv")
 
-print(f"Loaded {len(data)} rows covering {data['country'].nunique()} countries.")
+with open("data/raw/country_metadata.json") as f:
+    metadata = json.load(f)
 
-# Draw one line per country. groupby splits the table into one smaller
-# table per country, and the loop draws each of them in turn.
-fig, ax = plt.subplots(figsize=(7, 4))
+countries = pd.DataFrame([
+    {
+        "iso3": item["id"],
+        "region": item["region"]["value"]
+    }
+    for item in metadata[1]
+    if item["region"]["value"] != "Aggregates"
+])
+```
 
-for country, subset in data.groupby("country"):
-    ax.plot(subset["year"], subset["value"], marker="o", markersize=3, label=country)
+Using DuckDB, we retain observations where both indicators are available and positive. We then calculate the average expenditure and life expectancy for each economy over its available years. This allows us to examine longer-term differences rather than focusing on a single year.
 
-ax.set_xlabel("Year")
-ax.set_ylabel("Life expectancy at birth (years)")
-ax.set_title("Life expectancy, 2000 to 2023")
-ax.legend()
-ax.grid(alpha=0.3)
+```{python}
+clean_df = duckdb.sql("""
+    SELECT
+        d.iso3,
+        d.country,
+        d.year,
+        c.region,
+        d.health_exp_pc,
+        d.life_exp
+    FROM df AS d
+    INNER JOIN countries AS c
+        ON d.iso3 = c.iso3
+    WHERE d.health_exp_pc > 0
+        AND d.life_exp > 0
+        AND d.year BETWEEN 2000 AND 2023
+    ORDER BY d.country, d.year
+""").df()
 
+country_avg = duckdb.sql("""
+    SELECT
+        iso3,
+        country,
+        region,
+        AVG(health_exp_pc) AS avg_spending,
+        AVG(life_exp) AS avg_life_exp,
+        COUNT(DISTINCT year) AS n_years
+    FROM clean_df
+    GROUP BY iso3, country, region
+    ORDER BY avg_spending DESC
+""").df()
+```
+
+### Results and Interpretation
+
+```{python}
+summary = duckdb.sql("""
+    SELECT
+        COUNT(*) AS n_economies,
+        MIN(avg_spending) AS min_spending,
+        MEDIAN(avg_spending) AS median_spending,
+        MAX(avg_spending) AS max_spending,
+        MIN(avg_life_exp) AS min_life_exp,
+        MEDIAN(avg_life_exp) AS median_life_exp,
+        MAX(avg_life_exp) AS max_life_exp,
+        CORR(avg_spending, avg_life_exp) AS correlation
+    FROM country_avg
+""").df()
+
+summary.round(2).T
+```
+
+Our final sample includes 193 economies and shows substantial differences in both healthcare spending and life expectancy. Average annual healthcare expenditure per capita ranges from $14.34 to $10,139.85, with a median of $289.03. The Pearson correlation between expenditure and life expectancy is 0.60, indicating a positive association between the two variables.
+
+```{python}
+#| label: fig-healthcare-spending
+#| fig-cap: "Average healthcare expenditure per capita and life expectancy across 193 economies, 2000–2023. Each point represents one economy."
+
+fig, axes = plt.subplots(
+    1, 2,
+    figsize=(14, 6),
+    sharey=True
+)
+
+for region, group in country_avg.groupby("region"):
+    for ax in axes:
+        ax.scatter(
+            group["avg_spending"],
+            group["avg_life_exp"],
+            label=region,
+            alpha=0.75,
+            s=40
+        )
+
+axes[0].set_title("A. Linear Scale")
+axes[1].set_title("B. Logarithmic Scale")
+
+axes[1].set_xscale("log")
+axes[0].set_ylabel("Average life expectancy (years)")
+
+for ax in axes:
+    ax.set_xlabel(
+        "Average healthcare expenditure per capita (current US$)"
+    )
+    ax.xaxis.set_major_formatter(
+        StrMethodFormatter("${x:,.0f}")
+    )
+    ax.grid(alpha=0.2)
+
+handles, labels = axes[0].get_legend_handles_labels()
+
+fig.legend(
+    handles,
+    labels,
+    loc="lower center",
+    ncol=3,
+    fontsize=9,
+    frameon=False
+)
+
+fig.suptitle(
+    "Healthcare Expenditure and Life Expectancy, 2000–2023",
+    fontsize=15,
+    fontweight="bold"
+)
+
+plt.tight_layout(rect=[0, 0.15, 1, 0.94])
+plt.show()
+```
+
+As shown in @fig-healthcare-spending, the relationship does not appear to be linear. The scatter plot suggests a steeper association at lower spending levels and a flatter pattern at higher levels. This is a descriptive pattern, not an estimate of the return to additional spending. The logarithmic scale makes it easier to distinguish economies at the lower end of the spending distribution. Regional differences are also visible, particularly between Sub-Saharan Africa and Europe and Central Asia.
+
+```{python}
+duckdb.sql("""
+    SELECT
+        country,
+        ROUND(avg_spending, 2) AS avg_spending,
+        ROUND(avg_life_exp, 2) AS avg_life_exp
+    FROM country_avg
+    WHERE iso3 IN ('USA', 'CHE')
+    ORDER BY avg_spending DESC
+""").df()
+```
+
+The United States and Switzerland provide an example of how similar spending levels can correspond to different health outcomes. Although the United States spends approximately 7% more per person, its average life expectancy is about 4.4 years shorter. This comparison suggests that total expenditure alone cannot fully explain differences in life expectancy. It also raises questions about whether the way healthcare is financed and delivered matters alongside the amount spent.
+
+## Healthcare Financing and Out-of-Pocket Payments
+The comparison between the United States and Switzerland raises a question that total expenditure cannot answer: does the way people pay for healthcare matter? We examine whether countries with similar spending per person tend to have shorter life expectancy when a larger share of healthcare expenditure is paid directly by households. Out-of-pocket payments may create financial barriers to care, but our data do not directly measure those barriers.
+
+### Data
+
+We use 2019 as a common pre-pandemic comparison year. The sample excludes regional totals and includes countries with available health expenditure, government share, out-of-pocket share, life expectancy and under-five mortality data. Although these indicators define the available sample, this section focuses on spending, out-of-pocket share and life expectancy.
+
+```{python}
+import itertools
+import duckdb
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+df = pd.read_csv("data/raw/health_wdi_2000_2023.csv")
+countries = pd.read_csv("notebooks/sample_countries.csv")["country"]
+country_names = countries.to_frame(name="country")
+sample = duckdb.sql("""SELECT d.* FROM df d SEMI JOIN country_names c ON d.country = c.country WHERE d.year = 2019""").df()
+print("countries:", len(sample))
+```
+
+### Method
+
+We want to compare countries that spend similar amounts on health.
+We compared every two of the 192 countries, which gives 18,336
+possible pairs. We kept a pair only if the two countries' health
+spending per person differed by about 10% or less. This left 602
+pairs. In each pair, we took the life expectancy of the country with
+the lower out-of-pocket share minus that of the other country. A
+positive gap means the lower-share country lived longer.
+
+
+```{python}
+q2_sample = sample.reset_index(drop=True).reset_index(names="pair_id")
+q2_pairs = duckdb.sql("""
+    SELECT a.country AS country_a, b.country AS country_b,
+           a.health_exp_pc AS spending_a, b.health_exp_pc AS spending_b,
+           a.oop_share AS oop_a, b.oop_share AS oop_b,
+           a.life_exp AS life_a, b.life_exp AS life_b
+    FROM q2_sample a JOIN q2_sample b ON a.pair_id < b.pair_id
+    WHERE a.health_exp_pc > 0 AND b.health_exp_pc > 0
+      AND ABS(LN(a.health_exp_pc / b.health_exp_pc)) <= 0.10
+""").df()
+# Keep the original orientation rule; equal OOP shares are reported separately.
+q2_ties = int((q2_pairs.oop_a == q2_pairs.oop_b).sum())
+gaps = np.where(q2_pairs.oop_a < q2_pairs.oop_b,
+                q2_pairs.life_a - q2_pairs.life_b,
+                q2_pairs.life_b - q2_pairs.life_a)
+print("Equal OOP shares:", q2_ties)
+gaps = np.sort(gaps)
+pos = int((gaps > 0).sum())
+neg = int((gaps < 0).sum())
+print("pairs:", len(gaps), "| longer:", pos, "| shorter:", neg)
+```
+
+The table below shows the first ten pairs sorted by life expectancy gap.
+
+::: {style="max-height: 400px; overflow: auto;"}
+
+```{python}
+from IPython.display import HTML
+
+lower_a = q2_pairs.oop_a < q2_pairs.oop_b
+table = pd.DataFrame({
+    "Lower OOP country": np.where(lower_a, q2_pairs.country_a, q2_pairs.country_b),
+    "Higher OOP country": np.where(lower_a, q2_pairs.country_b, q2_pairs.country_a),
+    "Spending (lower)": np.where(lower_a, q2_pairs.spending_a, q2_pairs.spending_b),
+    "Spending (higher)": np.where(lower_a, q2_pairs.spending_b, q2_pairs.spending_a),
+    "OOP % (lower)": np.where(lower_a, q2_pairs.oop_a, q2_pairs.oop_b),
+    "OOP % (higher)": np.where(lower_a, q2_pairs.oop_b, q2_pairs.oop_a),
+    "Life gap (years)": np.where(lower_a, q2_pairs.life_a-q2_pairs.life_b, q2_pairs.life_b-q2_pairs.life_a)
+}).sort_values("Life gap (years)").round(3)
+HTML(table.head(10).to_html(index=False))
+```
+
+:::
+
+
+
+### Analysis
+
+```{python}
+#| label: fig-pairs
+#| fig-cap: "Life expectancy gap in country pairs with similar health spending, 2019."
+plt.figure(figsize=(9, 4.5))
+plt.bar(range(len(gaps)), gaps, width=1,
+        color=np.where(gaps > 0, "tab:blue", "tab:orange"))
+plt.axhline(0, color="black", linewidth=1)
+plt.title(f"Blue: lower out-of-pocket lives longer ({pos} pairs)\n"
+          f"Orange: lives shorter ({neg} pairs)")
+plt.xlabel("Country pairs, sorted by gap")
+plt.ylabel("Life expectancy gap (years)")
 plt.tight_layout()
 plt.show()
 ```
 
-A short paragraph should follow every figure, saying what the reader
-should take from it. @fig-demo shows life expectancy higher in 2023 than
-in 2000 in all four countries. It fell in 2020 and 2021 in Brazil, India
-and the United States, but not in Nigeria.
 
-Your report needs at least two visualisations. Add the second one here.
+@fig-pairs shows one bar for each pair. Blue bars mean the
+lower-share country lived longer (`{python} pos` pairs). Orange bars
+mean it lived shorter (`{python} neg` pairs). The two counts are close
+to half each. The bars rise only because they are sorted. So among
+countries with similar spending, we found no clear pattern.
+
+## Healthcare Service Coverage and Life Expectancy
+The financing comparison does not reveal a clear relationship between out-of-pocket share and life expectancy among countries with similar spending. However, the share paid by households does not directly tell us which services people receive. We therefore turn to coverage of essential health services, asking whether it varies among countries with similar spending and whether higher coverage is associated with longer life expectancy. Using the same year and spending rule as the preceding section makes the two comparisons easier to interpret alongside each other.
+
+### Data
+
+We used 2019 World Bank data on healthcare spending per person, coverage of essential health services, and life expectancy at birth. Spending was measured in current US dollars per person and life expectancy in years. We measured service coverage using the Universal Health Coverage (UHC) service coverage index. The index ranges from 0 to 100, with higher scores indicating greater coverage of essential services.
+
+After excluding regional and other group totals, the dataset contained 217 countries and economies. Of these, 193 had a service coverage score. We matched the datasets by country code and year. The final sample included 192 countries and economies with data on spending, coverage, and life expectancy.
+
+```{python}
+import pandas as pd
+import duckdb
+from pathlib import Path
+
+ROOT = Path.cwd()
+if ROOT.name == "notebooks":
+    ROOT = ROOT.parent
+
+merged_2019 = pd.read_csv(ROOT / "data" / "raw" / "q3_coverage_2019.csv")
+
+# Keep countries with both values needed for the spending vs. coverage graph
+analysis_2019 = duckdb.sql("SELECT * FROM merged_2019 WHERE health_exp_pc IS NOT NULL AND uhc_score IS NOT NULL").df()
+
+print("Countries and economies after merging:", len(merged_2019))
+print("With both spending and coverage:", len(analysis_2019))
+analysis_2019[["country", "year", "health_exp_pc", "uhc_score"]].head()
+```
+
+### Methods
+
+We used Spearman correlations to examine whether countries with higher healthcare spending tended to have higher service coverage scores and whether higher coverage was associated with longer life expectancy. We then used the same spending rule as Part 2 to identify pairs of countries whose spending per person differed by about 10% or less. For each pair, we calculated the difference between the higher and lower coverage scores. We also compared life expectancy within each pair and counted how often the country with higher coverage had longer life expectancy. We reported pairs with equal coverage separately.
+
+```{python}
+import matplotlib.pyplot as plt
+from matplotlib.ticker import StrMethodFormatter
+
+fig, ax = plt.subplots(figsize=(8, 5))
+
+ax.scatter(analysis_2019["health_exp_pc"], analysis_2019["uhc_score"], alpha=0.65, color = "#B39DDB")
+
+ax.set_xscale("log")
+ax.xaxis.set_major_formatter(StrMethodFormatter("${x:,.0f}"))
+ax.set_xlabel("Healthcare spending per person (current US$, log scale)")
+ax.set_ylabel("UHC service coverage score (0–100)")
+ax.set_ylim(0, 100)
+ax.set_title(f"Healthcare spending and service coverage, 2019 (n = {len(analysis_2019)})")
+
+fig.tight_layout()
+plt.show()
+```
+
+```{python}
+spending_coverage_rho = analysis_2019["health_exp_pc"].corr(analysis_2019["uhc_score"], method="spearman")
+
+print(f"Spearman correlation: {spending_coverage_rho:.3f}")
+```
+
+Across 192 countries and economies, higher healthcare spending per person was strongly associated with higher service coverage (Spearman’s ρ = 0.872). In the spending–coverage scatter plot, coverage scores generally rose with spending and clustered around the 80s among the highest-spending countries. Countries at similar spending levels still differed in coverage.
+
+```{python}
+q3_sample = analysis_2019.reset_index(drop=True).reset_index(names="pair_id")
+coverage_pairs = duckdb.sql("""
+    SELECT a.country AS country_a, b.country AS country_b,
+           a.health_exp_pc AS spending_a, b.health_exp_pc AS spending_b,
+           a.uhc_score AS coverage_a, b.uhc_score AS coverage_b,
+           ABS(a.uhc_score - b.uhc_score) AS coverage_gap
+    FROM q3_sample a JOIN q3_sample b ON a.pair_id < b.pair_id
+    WHERE a.health_exp_pc > 0 AND b.health_exp_pc > 0
+      AND ABS(LN(a.health_exp_pc / b.health_exp_pc)) <= 0.10
+""").df()
+print("Number of matched pairs:", len(coverage_pairs))
+print("Median coverage gap:", coverage_pairs["coverage_gap"].median(), "index points")
+```
+
+```{python}
+gaps = coverage_pairs["coverage_gap"]
+median_gap = gaps.median()
+
+fig, ax = plt.subplots(figsize=(8, 5))
+
+ax.hist(gaps, bins=range(0, int(gaps.max()) + 6, 5), color="#B39DDB", edgecolor="white")
+
+ax.axvline(median_gap, color="indigo", linestyle="--", label=f"Median gap: {median_gap:.0f} points")
+
+ax.set_xlabel("Difference in UHC service coverage scores (index points)")
+ax.set_ylabel("Number of country pairs")
+ax.set_title(f"Coverage gaps among {len(gaps)} pairs with similar spending, 2019")
+ax.legend()
+
+fig.tight_layout()
+plt.show()
+```
+
+Among the 602 pairs with similar healthcare spending, the median difference in service coverage was 6 index points. Most pairs differed by fewer than 10 points, although a few differed by more than 30 points. For example, Afghanistan and Lao PDR spent about $74 and $68 per person, respectively, but their coverage scores differed by 16 points (42 and 58).
+
+```{python}
+life_sample = analysis_2019.dropna(subset=["life_exp"])
+
+coverage_life_rho = life_sample["uhc_score"].corr(life_sample["life_exp"], method="spearman")
+
+print("Countries and economies included:", len(life_sample))
+print(f"Coverage–life expectancy correlation: {coverage_life_rho:.3f}")
+```
+
+```{python}
+life_by_country = life_sample.set_index("country")["life_exp"]
+
+coverage_pairs["life_a"] = coverage_pairs["country_a"].map(life_by_country)
+coverage_pairs["life_b"] = coverage_pairs["country_b"].map(life_by_country)
+
+coverage_pairs[["country_a", "country_b", "coverage_a", "coverage_b", "life_a", "life_b"]].head()
+```
+
+```{python}
+# Compare country A with country B in the same order for both measures
+coverage_diff = coverage_pairs["coverage_a"] - coverage_pairs["coverage_b"]
+life_diff = coverage_pairs["life_a"] - coverage_pairs["life_b"]
+
+# When both differences have the same sign, the higher-coverage country lived longer
+direction = coverage_diff * life_diff
+
+counts = pd.Series({
+    "Longer life\nexpectancy": (direction > 0).sum(),
+    "Shorter life\nexpectancy": (direction < 0).sum(),
+    "Equal life\nexpectancy": ((coverage_diff != 0) & (life_diff == 0)).sum(),
+    "Equal coverage\nscores": (coverage_diff == 0).sum()
+})
+
+fig, ax = plt.subplots(figsize=(8, 5))
+bars = ax.bar(counts.index, counts.values, color="#B39DDB")
+ax.bar_label(bars, padding=3)
+ax.set_ylabel("Number of country pairs")
+ax.set_title("Did the country with higher coverage have longer life expectancy?\n"
+             "Country pairs with similar healthcare spending, 2019")
+ax.margins(y=0.12)
+plt.tight_layout()
+plt.show()
+```
+
+Across all 192 countries and economies, higher service coverage was associated with longer life expectancy (Spearman’s ρ = 0.863). We then examined whether this pattern also appeared within pairs with similar spending. Of the 602 pairs, 19 had equal coverage scores. Among the remaining 583 pairs, the country with higher coverage had longer life expectancy in 373 pairs (64.0%) and shorter life expectancy in 210 pairs (36.0%).
+
+## Changes in International Health Gaps
+The preceding sections examine differences between economies, but they do not tell us whether those differences have become smaller over time. We now broaden the analysis to ask whether the life expectancy gap between economies with lower and higher GDP per capita in 2000 narrowed by 2023. We also examine infant mortality to see whether a similar pattern appears in another health outcome. This comparison shifts the focus from differences in healthcare resources to longer-term differences in population health, without attributing changes to any particular healthcare policy.
+
+### Data
+
+We read the saved World Bank data in `data/raw/country_year.csv`, with 5,208 observations for 217 economies over 24 years. Regional aggregates are excluded. GDP per capita uses purchasing power parity (PPP), in current international dollars. Life expectancy is measured in years, and infant mortality in deaths per 1,000 live births. No API calls occur while this report renders.
+
+```{python}
+from pathlib import Path
+import hashlib
+import duckdb
+import pandas as pd
+import matplotlib
+import matplotlib.pyplot as plt
+from IPython.display import Image, display
+
+HERE = Path.cwd()
+if not (HERE / 'data/raw/country_year.csv').exists():
+    HERE = HERE / 'research question 4'
+OUT = HERE / 'results'
+OUT.mkdir(parents=True, exist_ok=True)
+source = HERE / 'data/raw/country_year.csv'
+original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+panel = pd.read_csv(source)
+assert not panel.duplicated(['iso3', 'year']).any()
+assert set(panel.year) == set(range(2000, 2024))
+con = duckdb.connect()
+con.register('panel', panel)
+print(f'{len(panel):,} rows; {panel.iso3.nunique()} economies; 2000–2023.')
+```
+
+### Method
+
+#### Which economies are compared?
+
+We rank economies by GDP per capita in 2000 and divide them into three groups using DuckDB's `NTILE(3)`. We keep those groups fixed through 2023. 
+The life expectancy comparison requires positive baseline GDP and all 24 life expectancy observations. It includes 194 economies, 65 in the lower group, 65 in the middle, and 64 in the higher group. The remaining 23 lack baseline GDP and are therefore excluded. We do not impute missing values.
+
+```{python}
+## Q1: Which economies can we compare, and which fixed GDP group are they in?
+con.execute('''CREATE VIEW baseline AS
+    SELECT iso3, NTILE(3) OVER (ORDER BY gdp_pc_ppp, iso3) AS gdp_group
+    FROM panel WHERE year = 2000 AND gdp_pc_ppp > 0''')
+sample = con.sql('''SELECT p.iso3, MAX(p.country) AS country,
+    MAX(CASE WHEN year = 2000 THEN gdp_pc_ppp END) AS gdp_2000,
+    b.gdp_group, COUNT(life_exp) AS life_years,
+    COUNT(infant_mortality) AS infant_years,
+    b.gdp_group IS NOT NULL AND COUNT(life_exp) = 24 AS included
+    FROM panel p LEFT JOIN baseline b ON p.iso3 = b.iso3
+    GROUP BY p.iso3, b.gdp_group ORDER BY p.iso3''').df()
+sample['status'] = sample.apply(lambda r: 'included' if r.included else
+    ('missing baseline GDP' if pd.isna(r.gdp_group) else 'incomplete life expectancy'), axis=1)
+sample.to_csv(OUT / 'sample_audit.csv', index=False)
+con.register('sample', sample)
+con.execute('''CREATE VIEW selected AS
+    SELECT p.*, s.gdp_group, s.infant_years
+    FROM panel p JOIN sample s ON p.iso3 = s.iso3 WHERE s.included''')
+
+
+print(sample.groupby('status').size().to_string())
+print('\nIncluded economies by GDP group (1 = lower, 2 = middle, 3 = higher):')
+print(sample[sample.included].groupby('gdp_group').size().to_string())
+```
+
+#### How are the gaps measured?
+
+Each economy receives equal weight in its group's annual mean. The life expectancy gap is the higher-group mean minus the lower-group mean. For infant mortality, we reverse the subtraction because lower mortality is better. That comparison includes 187 economies with complete infant mortality data, keeping the same baseline GDP groups.
+
+```{python}
+## Q2: How did average life expectancy change within each baseline GDP group?
+## Q3: Did the higher-minus-lower life expectancy gap narrow?
+trends = con.sql('''SELECT year, gdp_group, COUNT(life_exp) AS life_n,
+    AVG(life_exp) AS mean_life,
+    COUNT(CASE WHEN infant_years = 24 THEN infant_mortality END) AS infant_n,
+    AVG(CASE WHEN infant_years = 24 THEN infant_mortality END) AS mean_infant
+    FROM selected GROUP BY year, gdp_group ORDER BY year, gdp_group''').df()
+trends.to_csv(OUT / 'group_trends.csv', index=False)
+con.register('trends', trends)
+gaps = con.sql('''SELECT year,
+    MAX(mean_life) FILTER (WHERE gdp_group = 3) -
+    MAX(mean_life) FILTER (WHERE gdp_group = 1) AS life_gap_years,
+    MAX(mean_infant) FILTER (WHERE gdp_group = 1) -
+    MAX(mean_infant) FILTER (WHERE gdp_group = 3) AS infant_gap_per_1000
+    FROM trends GROUP BY year ORDER BY year''').df()
+gaps.to_csv(OUT / 'annual_gaps.csv', index=False)
+assert len(trends) == 72 and len(gaps) == 24
+assert trends.groupby('gdp_group').life_n.nunique().eq(1).all()
+assert trends.groupby('gdp_group').infant_n.nunique().eq(1).all()
+assert trends[['mean_life', 'mean_infant']].notna().all().all()
+
+
+print(trends[trends.year.isin([2000, 2019, 2023])][
+    ['year', 'gdp_group', 'life_n', 'mean_life']].round(2).to_string(index=False))
+print('\nHigher-minus-lower gap:')
+print(gaps[gaps.year.isin([2000, 2019, 2023])][
+    ['year', 'life_gap_years']].round(2).to_string(index=False))
+```
+
+### Results
+
+#### Did the life expectancy gap narrow?
+
+```{python}
+#| label: fig-rq4-life
+#| fig-cap: "Life expectancy means and the higher-minus-lower gap, 2000–2023. GDP groups are fixed using 2000 values; each economy receives equal weight. Source: saved World Bank data."
+def plot_result(column, gap, title, unit, gap_label, filename):
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.3), layout='constrained')
+    for group, label, color in zip([1, 2, 3], ['Lower', 'Middle', 'Higher'],
+                                   ['#b65b21', '#238477', '#4357a5']):
+        subset = trends[trends.gdp_group.eq(group)]
+        axes[0].plot(subset.year, subset[column], label=label, color=color, linewidth=2)
+    axes[0].set(title=title, ylabel=unit)
+    axes[0].legend(title='GDP per capita in 2000', frameon=False)
+    axes[1].plot(gaps.year, gaps[gap], color='#333333', linewidth=2)
+    axes[1].set(title='Did the gap narrow?', ylabel=gap_label)
+    for ax in axes:
+        ax.set_xlabel('Year')
+        ax.grid(axis='y', alpha=.2)
+        ax.spines[['top', 'right']].set_visible(False)
+    fig.savefig(OUT / filename, dpi=180, bbox_inches='tight')
+    plt.close(fig)
+    display(Image(filename=str(OUT / filename)))
+
+plot_result('mean_life', 'life_gap_years', 'Life expectancy by baseline GDP group',
+            'Life expectancy (years)', 'Higher minus lower (years)', 'life_expectancy.png')
+```
+
+@fig-rq4-life shows improving life expectancy in all three groups between the endpoints. The higher-minus-lower gap fell from 17.39 years in 2000 to 12.92 in 2023, a reduction of 4.47 years. The gap narrowed overall, although it did not decline every year. A substantial difference remained in 2023.
+
+#### Does the result depend on unusual lifespan changes?
+
+We flag annual changes exceeding five years in absolute value. The main analysis keeps reported values. We then repeat the comparison without the Central African Republic (CAF), whose series has several large jumps, and without any economy with a flagged change. GDP groups remain fixed. We also show 2019 as a comparison before the COVID-19 period.
+
+```{python}
+## Q4: Does the result depend on economies with large annual lifespan changes?
+flags = con.sql('''SELECT iso3, year FROM (
+    SELECT iso3, year, life_exp,
+    LAG(life_exp) OVER (PARTITION BY iso3 ORDER BY year) AS previous_life
+    FROM panel) WHERE ABS(life_exp - previous_life) > 5''').df()
+con.register('flags', flags)
+sensitivity = []
+for name, condition in [
+    ('Main: retain reported values', 'TRUE'),
+    ('Exclude CAF', "iso3 <> 'CAF'"),
+    ('Exclude all flagged economies', 'iso3 NOT IN (SELECT iso3 FROM flags)'),
+]:
+    yearly = con.sql(f'''SELECT year,
+        COUNT(*) FILTER (WHERE gdp_group = 1) AS lower_n,
+        COUNT(*) FILTER (WHERE gdp_group = 3) AS higher_n,
+        AVG(life_exp) FILTER (WHERE gdp_group = 3) -
+        AVG(life_exp) FILTER (WHERE gdp_group = 1) AS gap
+        FROM selected WHERE {condition} GROUP BY year ORDER BY year''').df().set_index('year')
+    a, b, c = yearly.loc[2000], yearly.loc[2019], yearly.loc[2023]
+    sensitivity.append({'comparison': name, 'lower_n': int(a.lower_n),
+        'higher_n': int(a.higher_n), 'gap_2000': a.gap, 'gap_2019': b.gap,
+        'gap_2023': c.gap, 'change_2000_2023': c.gap - a.gap})
+sensitivity = pd.DataFrame(sensitivity)
+sensitivity.to_csv(OUT / 'sensitivity.csv', index=False)
+
+
+print(f'{len(flags)} flagged changes across {flags.iso3.nunique()} economies in the full dataset.')
+print(sensitivity.round(2).to_string(index=False))
+```
+
+The life expectancy gap narrows by 4.44 years without CAF and 4.62 years without all flagged economies. Both checks preserve the direction of the main result. However, flags do not establish errors: genuine crises and recoveries can also produce large changes. These checks assess influence, not source accuracy.
+
+#### Did the infant mortality gap narrow too?
+
+```{python}
+#| label: fig-rq4-infant
+#| fig-cap: "Infant mortality means and the lower-minus-higher gap, 2000–2023. This comparison uses 187 economies with complete infant mortality data and fixed baseline GDP groups. Source: saved World Bank data."
+print('Infant mortality sample by group:')
+print(trends[trends.year.eq(2000)][['gdp_group', 'infant_n']].to_string(index=False))
+print('\nLower-minus-higher gap:')
+print(gaps[gaps.year.isin([2000, 2019, 2023])][
+    ['year', 'infant_gap_per_1000']].round(2).to_string(index=False))
+plot_result('mean_infant', 'infant_gap_per_1000', 'Infant mortality by baseline GDP group',
+            'Deaths per 1,000 live births', 'Lower minus higher (deaths per 1,000)',
+            'infant_mortality.png')
+```
+
+In @fig-rq4-infant, the lower-minus-higher infant mortality gap falls from 60.14 to 27.28 deaths per 1,000 live births. Both health measures therefore show narrower between-group differences over this period, although the two comparisons use different samples.
+
+### Calculation checks
+
+The checks below verify constant samples, reproduce the gap calculations separately with pandas, and confirm that the input CSV remains unchanged.
+
+```{python}
+assert len(trends) == 72 and len(gaps) == 24
+assert trends.groupby('gdp_group').life_n.nunique().eq(1).all()
+assert trends.groupby('gdp_group').infant_n.nunique().eq(1).all()
+assert trends[['mean_life', 'mean_infant']].notna().all().all()
+selected = panel.merge(sample.loc[sample.included, ['iso3', 'gdp_group', 'infant_years']],
+                       on='iso3', validate='many_to_one')
+life = selected.groupby(['year', 'gdp_group']).life_exp.mean().unstack()
+infant = selected[selected.infant_years.eq(24)].groupby(
+    ['year', 'gdp_group']).infant_mortality.mean().unstack()
+check = gaps.set_index('year')
+assert ((life[3] - life[1]) - check.life_gap_years).abs().max() < 1e-10
+assert ((infant[1] - infant[3]) - check.infant_gap_per_1000).abs().max() < 1e-10
+assert hashlib.sha256(source.read_bytes()).hexdigest() == original_hash
+con.close()
+print('PASS: fixed samples, complete group means, independent gap calculations, unchanged input.')
+print(f'Python packages: pandas {pd.__version__}; DuckDB {duckdb.__version__}; matplotlib {matplotlib.__version__}.')
+```
+
+### Sources
+
+World Bank indicators: [life expectancy](https://data.worldbank.org/indicator/SP.DYN.LE00.IN), [GDP per capita, PPP](https://data.worldbank.org/indicator/NY.GDP.PCAP.PP.CD), and [infant mortality](https://data.worldbank.org/indicator/SP.DYN.IMRT.IN). The collection details and country inclusion table accompany this section in the repository.
 
 # Limitations
 
-Be honest about what your data and your method cannot tell you.
+## Healthcare Spending and Life Expectancy
+Current US dollars do not adjust for inflation or purchasing power and are sensitive to exchange rates. Only 182 of 193 economies have all 24 years of data. Income, education and living conditions may also influence life expectancy.
 
-Useful things to write about:
+## Healthcare Financing and Out-of-Pocket Payments
+The comparison is descriptive and uses data from a single year. Countries can appear in multiple pairs, so the pairs are not independent.
+This comparison does not test government financing. Pairs with equal out-of-pocket shares have no meaningful lower-share country; the original ordering convention is retained in the displayed counts, and the number of such pairs is reported above.
 
-- Country-years with no measurement, and what dropping them does to your
-  comparison.
-- Indicators that measure something narrower than their name suggests.
-- Correlations you cannot read as causal, and why.
+## Healthcare Service Coverage and Life Expectancy
+Our analysis compares countries in a single year. Countries with similar healthcare spending can still differ in income and living conditions, which may also relate to life expectancy. Some countries appeared in multiple pairs, so the 602 comparisons overlap. The coverage index also summarizes services at the national level and can hide differences in access within a country.
+
+## Changes in International Health Gaps
+These are equally weighted comparisons between economies. They do not measure inequality within countries or the experience of an average person worldwide. Excluding economies without baseline GDP limits generalizability, and fixed groups do not reflect later changes in economic rank.
+
+Some source values, particularly those for the Central African Republic (CAF), warrant caution. Sensitivity checks cannot verify their accuracy. This analysis cannot establish that GDP, financing, coverage, or healthcare spending caused the narrowing. Healthcare spending remains in the saved table but is not used in these calculations.
 
 # Conclusion
 
-Answer the question you asked at the top. Say what you found, and say
-what you would need in order to go further.
+Across 193 economies, higher average spending was associated with longer life expectancy (Pearson correlation of 0.60). Yet economies with comparable spending often had different outcomes.
+
+The 2019 comparisons help put this variation into context. Among countries with similar spending, we did not find a clear pattern linking lower out-of-pocket shares to longer life expectancy. Service coverage showed a more consistent descriptive association: among pairs with different coverage scores, the country with higher coverage had longer life expectancy in 64% of cases. This does not mean that financing is unimportant or that expanding coverage necessarily causes people to live longer. Rather, the two comparisons show why it is useful to examine both how healthcare is financed and the services that people receive.
+
+The final analysis adds a longer-term perspective. Between 2000 and 2023, the life expectancy gap between the higher and lower baseline GDP groups declined from 17.39 to 12.92 years. The infant mortality gap also fell, from 60.14 to 27.28 deaths per 1,000 live births. These improvements suggest that economies with fewer economic resources at the beginning of the period made progress relative to wealthier economies, although substantial differences remained.
+
+Taken together, our findings suggest that evaluating health outcomes requires more than comparing spending totals. Service coverage and the distribution of health improvements provide additional perspectives. Because the analyses use different samples and time periods, and do not control for all relevant country characteristics, they cannot explain what caused the observed differences or the narrowing of health gaps. A useful next step would be to examine spending, financing and coverage jointly using comparable measures over time.
 
 # Use of AI
 
-State how your group used AI tools. Name each tool. Say which parts of
-the work it touched, for example drafting code, debugging an error, or
-editing prose.
-
-Every group member must be able to explain any part of this submission.
+All group members used ChatGPT to review and debug code, check grammar, and improve the clarity, organization, and interpretation of the report.
 
 # Contribution statement
 
-Say who did what. One or two sentences per person is enough.
+- Coco Zhang: Analyzed healthcare service coverage and life expectancy (Q3).
+- Jason Zhang: Analyzed changes in health disparities across baseline GDP groups over time (Q4).
+- Evelyn Shi: Analyzed healthcare spending and life expectancy (Q1) and drafted the introduction.
+- Selena Xie: Collected and prepared the World Bank data and analyzed out-of-pocket healthcare spending and life expectancy (Q2).
 
-- First group member: wrote the pull script, cleaned the data.
-- Second group member: built the figures, wrote the results section.
-- Third group member: set up the container, edited the final report.
+Coco, Jason, and Evelyn also contributed to merging the individual analyses, integrating the final report, and reviewing its content and code.
+
+# References
+
+World Bank, [World Development Indicators](https://data.worldbank.org/).
