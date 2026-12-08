@@ -1,0 +1,179 @@
+---
+title: "Beyond Healthcare Spending: Understanding Global Differences in Health Outcomes"
+format: html
+jupyter: python3
+execute:
+  echo: true
+  warning: false
+---
+
+## 1. Introduction
+
+Countries differ considerably in how much they spend on healthcare and in the health outcomes of their populations. While greater financial resources may allow countries to invest in better medical facilities, treatments, and preventive care, higher spending does not necessarily translate into longer or healthier lives. Countries with comparable levels of healthcare expenditure can experience very different health outcomes. This raises our main research question: **To what extent do healthcare expenditure, financing structures, access to healthcare, and socioeconomic conditions help explain differences in health outcomes across countries?**
+
+To explore this question, we use data from the World Bank's World Development Indicators (WDI) covering the period from 2000 to 2023. We focus on two measures of population health: life expectancy at birth and under-five mortality. Rather than evaluating healthcare systems based on expenditure alone, we examine several factors that may help us understand why health outcomes vary across countries.
+
+Our analysis is organized into four parts. First, we examine the relationship between healthcare expenditure per capita and life expectancy, paying particular attention to differences among countries with comparable spending levels. We then consider how healthcare is financed, including the roles of government expenditure and out-of-pocket payments. The third part focuses on access to healthcare services, using physician availability and skilled birth attendance as indicators. Finally, we examine broader socioeconomic conditions, particularly income and education, to consider how factors outside the healthcare system are associated with population health.
+
+Through descriptive statistics, visualizations, and cross-country comparisons, we aim to develop a more complete understanding of the relationship between healthcare resources and health outcomes. Our goal is not to establish causal relationships or rank healthcare systems, but to identify meaningful patterns and explore why the amount of money spent on healthcare may tell only part of the story.
+
+## Healthcare Spending and Life Expectancy
+
+Healthcare expenditure is often used as an indicator of the resources available to a country's healthcare system. However, spending more does not necessarily mean that people live longer. In this section, we examine whether higher healthcare expenditure is associated with longer life expectancy and how this relationship varies across economies with different spending levels.
+
+### Data and Analytical Approach
+
+We use World Bank data on current health expenditure per capita (SH.XPD.CHEX.PC.CD) and life expectancy at birth (SP.DYN.LE00.IN) from 2000 to 2023. Country metadata is used to identify individual economies and exclude regional and income-group aggregates.
+
+```{python}
+import pandas as pd
+import duckdb
+import matplotlib.pyplot as plt
+import json
+from matplotlib.ticker import StrMethodFormatter
+
+df = pd.read_csv("data/raw/health_wdi_2000_2023.csv")
+
+with open("data/raw/country_metadata.json") as f:
+    metadata = json.load(f)
+
+countries = pd.DataFrame([
+    {
+        "iso3": item["id"],
+        "region": item["region"]["value"]
+    }
+    for item in metadata[1]
+    if item["region"]["value"] != "Aggregates"
+])
+```
+
+Using DuckDB, we retain observations where both indicators are available and positive. We then calculate the average expenditure and life expectancy for each economy over its available years. This allows us to examine longer-term differences rather than focusing on a single year.
+
+```{python}
+clean_df = duckdb.sql("""
+    SELECT
+        d.iso3,
+        d.country,
+        d.year,
+        c.region,
+        d.health_exp_pc,
+        d.life_exp
+    FROM df AS d
+    INNER JOIN countries AS c
+        ON d.iso3 = c.iso3
+    WHERE d.health_exp_pc > 0
+        AND d.life_exp > 0
+        AND d.year BETWEEN 2000 AND 2023
+    ORDER BY d.country, d.year
+""").df()
+
+country_avg = duckdb.sql("""
+    SELECT
+        iso3,
+        country,
+        region,
+        AVG(health_exp_pc) AS avg_spending,
+        AVG(life_exp) AS avg_life_exp,
+        COUNT(DISTINCT year) AS n_years
+    FROM clean_df
+    GROUP BY iso3, country, region
+    ORDER BY avg_spending DESC
+""").df()
+```
+
+### Results and Interpretation
+
+```{python}
+summary = duckdb.sql("""
+    SELECT
+        COUNT(*) AS n_economies,
+        MIN(avg_spending) AS min_spending,
+        MEDIAN(avg_spending) AS median_spending,
+        MAX(avg_spending) AS max_spending,
+        MIN(avg_life_exp) AS min_life_exp,
+        MEDIAN(avg_life_exp) AS median_life_exp,
+        MAX(avg_life_exp) AS max_life_exp,
+        CORR(avg_spending, avg_life_exp) AS correlation
+    FROM country_avg
+""").df()
+
+summary.round(2).T
+```
+
+Our final sample includes 193 economies and shows substantial differences in both healthcare spending and life expectancy. Average annual healthcare expenditure per capita ranges from $14.34 to $10,139.85, with a median of $289.03. The Pearson correlation between expenditure and life expectancy is 0.60, indicating a positive association between the two variables.
+
+```{python}
+#| label: fig-healthcare-spending
+#| fig-cap: "Average healthcare expenditure per capita and life expectancy across 193 economies, 2000–2023. Each point represents one economy."
+
+fig, axes = plt.subplots(
+    1, 2,
+    figsize=(14, 6),
+    sharey=True
+)
+
+for region, group in country_avg.groupby("region"):
+    for ax in axes:
+        ax.scatter(
+            group["avg_spending"],
+            group["avg_life_exp"],
+            label=region,
+            alpha=0.75,
+            s=40
+        )
+
+axes[0].set_title("A. Linear Scale")
+axes[1].set_title("B. Logarithmic Scale")
+
+axes[1].set_xscale("log")
+axes[0].set_ylabel("Average life expectancy (years)")
+
+for ax in axes:
+    ax.set_xlabel(
+        "Average healthcare expenditure per capita (current US$)"
+    )
+    ax.xaxis.set_major_formatter(
+        StrMethodFormatter("${x:,.0f}")
+    )
+    ax.grid(alpha=0.2)
+
+handles, labels = axes[0].get_legend_handles_labels()
+
+fig.legend(
+    handles,
+    labels,
+    loc="lower center",
+    ncol=3,
+    fontsize=9,
+    frameon=False
+)
+
+fig.suptitle(
+    "Healthcare Expenditure and Life Expectancy, 2000–2023",
+    fontsize=15,
+    fontweight="bold"
+)
+
+plt.tight_layout(rect=[0, 0.15, 1, 0.94])
+plt.show()
+```
+
+As shown in @fig-healthcare-spending, the relationship does not appear to be linear. Life expectancy rises relatively quickly at lower spending levels, while differences in life expectancy become smaller among higher-spending economies. The logarithmic scale makes it easier to distinguish economies at the lower end of the spending distribution. Regional differences are also visible, particularly between Sub-Saharan Africa and Europe and Central Asia.
+
+```{python}
+duckdb.sql("""
+    SELECT
+        country,
+        ROUND(avg_spending, 2) AS avg_spending,
+        ROUND(avg_life_exp, 2) AS avg_life_exp
+    FROM country_avg
+    WHERE iso3 IN ('USA', 'CHE')
+    ORDER BY avg_spending DESC
+""").df()
+```
+
+The United States and Switzerland provide an example of how similar spending levels can correspond to different health outcomes. Although the United States spends approximately 7% more per person, its average life expectancy is about 4.4 years shorter. This comparison suggests that total expenditure alone cannot fully explain differences in life expectancy. It also raises questions about whether the way healthcare is financed and delivered matters alongside the amount spent.
+
+### Limitations
+
+Healthcare expenditure is measured in current US dollars, which does not account for inflation, purchasing power differences, or exchange rate fluctuations. Although 182 of the 193 economies have complete data for all 24 years, the remaining economies are averaged over fewer years. Finally, life expectancy is influenced by factors beyond healthcare, including income, education, and living conditions. The observed relationship should therefore not be interpreted as causal.
