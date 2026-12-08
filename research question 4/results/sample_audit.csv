@@ -1,0 +1,218 @@
+iso3,country,gdp_2000,gdp_group,life_years,infant_years,included,status
+ABW,Aruba,30245.7069728754,3,24,0,True,included
+AFG,Afghanistan,813.550255961333,1,24,24,True,included
+AGO,Angola,3689.53780832477,2,24,24,True,included
+ALB,Albania,3977.79315842068,2,24,24,True,included
+AND,Andorra,33458.118162292,3,24,24,True,included
+ARE,United Arab Emirates,92899.4574892966,3,24,24,True,included
+ARG,Argentina,11499.9827998519,3,24,24,True,included
+ARM,Armenia,2530.74394648393,1,24,24,True,included
+ASM,American Samoa,,,24,0,False,missing baseline GDP
+ATG,Antigua and Barbuda,19318.8965773002,3,24,24,True,included
+AUS,Australia,26584.8191965725,3,24,24,True,included
+AUT,Austria,29220.9853040358,3,24,24,True,included
+AZE,Azerbaijan,3439.14442860365,2,24,24,True,included
+BDI,Burundi,519.23730664752,1,24,24,True,included
+BEL,Belgium,27794.0511630862,3,24,24,True,included
+BEN,Benin,1671.35725167042,1,24,24,True,included
+BFA,Burkina Faso,896.477481479636,1,24,24,True,included
+BGD,Bangladesh,1511.90500583586,1,24,24,True,included
+BGR,Bulgaria,6424.18073656561,2,24,24,True,included
+BHR,Bahrain,45687.521738976,3,24,24,True,included
+BHS,"Bahamas, The",25421.6229391467,3,24,24,True,included
+BIH,Bosnia and Herzegovina,4147.94229943506,2,24,24,True,included
+BLR,Belarus,5795.65223553703,2,24,24,True,included
+BLZ,Belize,7543.7344715229,2,24,24,True,included
+BMU,Bermuda,54176.3777464718,3,24,0,True,included
+BOL,Bolivia,4113.04245069199,2,24,24,True,included
+BRA,Brazil,9091.76851342904,2,24,24,True,included
+BRB,Barbados,16591.1066572259,3,24,24,True,included
+BRN,Brunei Darussalam,73086.9318232104,3,24,24,True,included
+BTN,Bhutan,3113.04543915575,1,24,24,True,included
+BWA,Botswana,9380.37607221346,2,24,24,True,included
+CAF,Central African Republic,639.836997000015,1,24,24,True,included
+CAN,Canada,29347.7879802126,3,24,24,True,included
+CHE,Switzerland,37104.1035652432,3,24,24,True,included
+CHI,Channel Islands,,,24,0,False,missing baseline GDP
+CHL,Chile,9375.65991088758,2,24,24,True,included
+CHN,China,2963.43487212206,1,24,24,True,included
+CIV,Cote d'Ivoire,3040.57593174788,1,24,24,True,included
+CMR,Cameroon,2108.49454952417,1,24,24,True,included
+COD,"Congo, Dem. Rep.",446.533836075084,1,24,24,True,included
+COG,"Congo, Rep.",3667.42487253582,2,24,24,True,included
+COL,Colombia,6775.93064395245,2,24,24,True,included
+COM,Comoros,1740.65205989809,1,24,24,True,included
+CPV,Cabo Verde,3124.49488344157,1,24,24,True,included
+CRI,Costa Rica,7879.47795721388,2,24,24,True,included
+CUB,Cuba,,,24,24,False,missing baseline GDP
+CUW,Curacao,21891.0453549078,3,24,0,True,included
+CYM,Cayman Islands,,,24,0,False,missing baseline GDP
+CYP,Cyprus,21295.8984375,3,24,24,True,included
+CZE,Czechia,16332.2910408629,3,24,24,True,included
+DEU,Germany,27473.6669767024,3,24,24,True,included
+DJI,Djibouti,,,24,24,False,missing baseline GDP
+DMA,Dominica,7111.41311003958,2,24,24,True,included
+DNK,Denmark,28647.8282830783,3,24,24,True,included
+DOM,Dominican Republic,6639.01131841732,2,24,24,True,included
+DZA,Algeria,9186.81590310948,2,24,24,True,included
+ECU,Ecuador,5728.25249837211,2,24,24,True,included
+EGY,"Egypt, Arab Rep.",5451.51566974242,2,24,24,True,included
+ERI,Eritrea,1557.87580226163,1,24,24,True,included
+ESP,Spain,21582.2067955558,3,24,24,True,included
+EST,Estonia,9424.5071547444,2,24,24,True,included
+ETH,Ethiopia,473.903313465592,1,24,24,True,included
+FIN,Finland,26782.8574259016,3,24,24,True,included
+FJI,Fiji,5520.70758500389,2,24,24,True,included
+FRA,France,26007.4432303376,3,24,24,True,included
+FRO,Faroe Islands,,,24,0,False,missing baseline GDP
+FSM,"Micronesia, Fed. Sts.",2352.15726541916,1,24,24,True,included
+GAB,Gabon,13326.1169516683,3,24,24,True,included
+GBR,United Kingdom,26632.0974155252,3,24,24,True,included
+GEO,Georgia,3161.19582479124,2,24,24,True,included
+GHA,Ghana,2315.1780303943,1,24,24,True,included
+GIB,Gibraltar,,,24,0,False,missing baseline GDP
+GIN,Guinea,1195.80611449186,1,24,24,True,included
+GMB,"Gambia, The",1731.33847639528,1,24,24,True,included
+GNB,Guinea-Bissau,1013.97349179804,1,24,24,True,included
+GNQ,Equatorial Guinea,7420.39310085788,2,24,24,True,included
+GRC,Greece,18819.8544320117,3,24,24,True,included
+GRD,Grenada,7305.72456172474,2,24,24,True,included
+GRL,Greenland,29616.159742598,3,24,0,True,included
+GTM,Guatemala,4714.96666184452,2,24,24,True,included
+GUM,Guam,,,24,0,False,missing baseline GDP
+GUY,Guyana,5859.91791882554,2,24,24,True,included
+HKG,"Hong Kong SAR, China",28224.4979989135,3,24,0,True,included
+HND,Honduras,2587.42253921429,1,24,24,True,included
+HRV,Croatia,10674.4181187112,3,24,24,True,included
+HTI,Haiti,2228.50133629981,1,24,24,True,included
+HUN,Hungary,11871.6712053699,3,24,24,True,included
+IDN,Indonesia,4639.0394262333,2,24,24,True,included
+IMN,Isle of Man,,,24,0,False,missing baseline GDP
+IND,India,2030.76576304986,1,24,24,True,included
+IRL,Ireland,30215.9324896691,3,24,24,True,included
+IRN,"Iran, Islamic Rep.",11186.8999214902,3,24,24,True,included
+IRQ,Iraq,10627.9400723794,2,24,24,True,included
+ISL,Iceland,30167.1825544569,3,24,24,True,included
+ISR,Israel,25746.8295829392,3,24,24,True,included
+ITA,Italy,27152.1544907116,3,24,24,True,included
+JAM,Jamaica,6816.41029458496,2,24,24,True,included
+JOR,Jordan,6200.62142242702,2,24,24,True,included
+JPN,Japan,27694.5384332959,3,24,24,True,included
+KAZ,Kazakhstan,7418.19612051059,2,24,24,True,included
+KEN,Kenya,1906.89794089368,1,24,24,True,included
+KGZ,Kyrgyz Republic,1861.86559705224,1,24,24,True,included
+KHM,Cambodia,1255.64037838005,1,24,24,True,included
+KIR,Kiribati,1637.9360142164,1,24,24,True,included
+KNA,St. Kitts and Nevis,15256.4305898826,3,24,24,True,included
+KOR,"Korea, Rep.",19236.9088359303,3,24,24,True,included
+KWT,Kuwait,58702.8672655197,3,24,24,True,included
+LAO,Lao PDR,1793.88582601095,1,24,24,True,included
+LBN,Lebanon,7937.95652979126,2,24,24,True,included
+LBR,Liberia,965.395523296973,1,24,24,True,included
+LBY,Libya,20616.9848676428,3,24,24,True,included
+LCA,St. Lucia,9313.7327966309,2,24,24,True,included
+LIE,Liechtenstein,,,24,0,False,missing baseline GDP
+LKA,Sri Lanka,4367.80358967496,2,24,24,True,included
+LSO,Lesotho,1272.92443394673,1,24,24,True,included
+LTU,Lithuania,8474.59300330083,2,24,24,True,included
+LUX,Luxembourg,55136.1065732474,3,24,24,True,included
+LVA,Latvia,7848.90854892793,2,24,24,True,included
+MAC,"Macao SAR, China",34686.948719328,3,24,0,True,included
+MAF,St. Martin (French part),,,24,0,False,missing baseline GDP
+MAR,Morocco,3930.22314453125,2,24,24,True,included
+MCO,Monaco,,,24,24,False,missing baseline GDP
+MDA,Moldova,3044.67050566766,1,24,24,True,included
+MDG,Madagascar,1235.7873393761,1,24,24,True,included
+MDV,Maldives,8526.28986339588,2,24,24,True,included
+MEX,Mexico,11704.6853532773,3,24,24,True,included
+MHL,Marshall Islands,2489.96943772146,1,24,24,True,included
+MKD,North Macedonia,6153.9296886621,2,24,24,True,included
+MLI,Mali,1356.51736434165,1,24,24,True,included
+MLT,Malta,18214.5762868266,3,24,24,True,included
+MMR,Myanmar,948.748285145052,1,24,24,True,included
+MNE,Montenegro,6003.88513205453,2,24,24,True,included
+MNG,Mongolia,3739.69666838045,2,24,24,True,included
+MNP,Northern Mariana Islands,,,24,0,False,missing baseline GDP
+MOZ,Mozambique,471.967329745379,1,24,24,True,included
+MRT,Mauritania,2303.66639631566,1,24,24,True,included
+MUS,Mauritius,9121.28424102296,2,24,24,True,included
+MWI,Malawi,974.310137465796,1,24,24,True,included
+MYS,Malaysia,13027.2733382127,3,24,24,True,included
+NAM,Namibia,5128.61433626783,2,24,24,True,included
+NCL,New Caledonia,,,24,0,False,missing baseline GDP
+NER,Niger,764.281885116582,1,24,24,True,included
+NGA,Nigeria,3138.99138893395,2,24,24,True,included
+NIC,Nicaragua,2806.25937927586,1,24,24,True,included
+NLD,Netherlands,31894.6590915933,3,24,24,True,included
+NOR,Norway,36813.8379065645,3,24,24,True,included
+NPL,Nepal,1316.82940909194,1,24,24,True,included
+NRU,Naoero,5838.3855113793,2,24,24,True,included
+NZL,New Zealand,21500.1531078077,3,24,24,True,included
+OMN,Oman,39443.2607384539,3,24,24,True,included
+PAK,Pakistan,2565.19958806219,1,24,24,True,included
+PAN,Panama,8097.29578259229,2,24,24,True,included
+PER,Peru,5011.94540701731,2,24,24,True,included
+PHL,Philippines,3365.55833526093,2,24,24,True,included
+PLW,Palau,10170.6658862242,2,24,24,True,included
+PNG,Papua New Guinea,2195.95783285567,1,24,24,True,included
+POL,Poland,10721.2034293332,3,24,24,True,included
+PRI,Puerto Rico (US),22938.0302259196,3,24,0,True,included
+PRK,"Korea, Dem. People's Rep.",,,24,24,False,missing baseline GDP
+PRT,Portugal,18883.1145969452,3,24,24,True,included
+PRY,Paraguay,6937.17671951664,2,24,24,True,included
+PSE,West Bank and Gaza,2782.51388472684,1,24,24,True,included
+PYF,French Polynesia,,,24,0,False,missing baseline GDP
+QAT,Qatar,91310.9142207534,3,24,24,True,included
+ROU,Romania,5850.11618879062,2,24,24,True,included
+RUS,Russian Federation,6825.3916015625,2,24,24,True,included
+RWA,Rwanda,601.988411078673,1,24,24,True,included
+SAU,Saudi Arabia,48643.6072160729,3,24,24,True,included
+SDN,Sudan,2616.46459960938,1,24,24,True,included
+SEN,Senegal,1963.27509871911,1,24,24,True,included
+SGP,Singapore,43781.2691481583,3,24,24,True,included
+SLB,Solomon Islands,1502.88776479127,1,24,24,True,included
+SLE,Sierra Leone,1242.07432040629,1,24,24,True,included
+SLV,El Salvador,4421.02660296302,2,24,24,True,included
+SMR,San Marino,53713.4483326033,3,24,24,True,included
+SOM,"Somalia, Fed. Rep.",467.060922100889,1,24,24,True,included
+SRB,Serbia,6415.7394558503,2,24,24,True,included
+SSD,South Sudan,,,24,24,False,missing baseline GDP
+STP,Sao Tome and Principe,1830.3662993634,1,24,24,True,included
+SUR,Suriname,7535.45294132087,2,24,24,True,included
+SVK,Slovak Republic,11369.9916167703,3,24,24,True,included
+SVN,Slovenia,17891.5856596003,3,24,24,True,included
+SWE,Sweden,29636.0533379047,3,24,24,True,included
+SWZ,Eswatini,4400.6641943463,2,24,24,True,included
+SXM,Sint Maarten (Dutch part),,,24,0,False,missing baseline GDP
+SYC,Seychelles,14637.9590704042,3,24,24,True,included
+SYR,Syrian Arab Republic,,,24,24,False,missing baseline GDP
+TCA,Turks and Caicos Islands,,,24,24,False,missing baseline GDP
+TCD,Chad,1043.54539990343,1,24,24,True,included
+TGO,Togo,1412.66546481652,1,24,24,True,included
+THA,Thailand,7289.10499407007,2,24,24,True,included
+TJK,Tajikistan,1036.12988864456,1,24,24,True,included
+TKM,Turkmenistan,4207.99334433794,2,24,24,True,included
+TLS,Timor-Leste,1483.17000107695,1,24,24,True,included
+TON,Tonga,3833.92767568364,2,24,24,True,included
+TTO,Trinidad and Tobago,13953.1361518514,3,24,24,True,included
+TUN,Tunisia,6278.98680859219,2,24,24,True,included
+TUR,Turkiye,9323.82110032551,2,24,24,True,included
+TUV,Tuvalu,2569.56349305265,1,24,24,True,included
+TZA,Tanzania,1163.64367675781,1,24,24,True,included
+UGA,Uganda,1124.20958228537,1,24,24,True,included
+UKR,Ukraine,4228.1162109375,2,24,24,True,included
+URY,Uruguay,10929.3002603786,3,24,24,True,included
+USA,United States,36329.9702595751,3,24,24,True,included
+UZB,Uzbekistan,2945.25009889847,1,24,24,True,included
+VCT,St. Vincent and the Grenadines,6502.90023611604,2,24,24,True,included
+VEN,"Venezuela, RB",14206.6844795327,3,24,24,True,included
+VGB,British Virgin Islands,,,24,24,False,missing baseline GDP
+VIR,Virgin Islands (U.S.),,,24,0,False,missing baseline GDP
+VNM,Viet Nam,2614.11840357473,1,24,24,True,included
+VUT,Vanuatu,2511.69860626216,1,24,24,True,included
+WSM,Samoa,3061.84986666074,1,24,24,True,included
+XKX,Kosovo,,,24,24,False,missing baseline GDP
+YEM,"Yemen, Rep.",2623.64018982578,1,24,24,True,included
+ZAF,South Africa,8095.29428839778,2,24,24,True,included
+ZMB,Zambia,1708.51552609985,1,24,24,True,included
+ZWE,Zimbabwe,3429.12057140382,2,24,24,True,included
