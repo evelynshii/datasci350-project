@@ -211,7 +211,7 @@ import numpy as np
 import pandas as pd
 
 df = pd.read_csv("data/raw/health_wdi_2000_2023.csv")
-countries = pd.read_csv("notebooks/sample_countries.csv")["country"]
+countries = pd.read_csv("data/raw/sample_countries.csv")["country"]
 country_names = countries.to_frame(name="country")
 sample = duckdb.sql("""SELECT d.* FROM df d SEMI JOIN country_names c ON d.country = c.country WHERE d.year = 2019""").df()
 print("countries:", len(sample))
